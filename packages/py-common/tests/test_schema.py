@@ -9,7 +9,7 @@ from alembic.config import Config
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError
 
-from tests.conftest import Tenant, as_tenant, insert
+from common.testing import Tenant, as_tenant, insert
 
 
 def sqlstate(err: pytest.ExceptionInfo[DBAPIError]) -> str:

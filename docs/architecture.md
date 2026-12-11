@@ -37,8 +37,8 @@ approver's sign-off.
 |---|---|
 | 1. Repo foundation | Done |
 | 2. Data model and migrations | Done (see `docs/data-model.md`) |
-| 3. Exam and upload API | Next |
-| 4. AI pipeline v0 | Planned |
+| 3. Exam and upload API | Done (dev sign-in; see ADR 0007) |
+| 4. AI pipeline v0 | Next |
 | 5. Basic web UI | Planned |
 | 6. Eval harness | Planned |
 

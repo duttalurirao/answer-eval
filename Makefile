@@ -1,13 +1,16 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help setup up down logs reset api test lint fmt check-env migrate seed db-shell db-revision
+.PHONY: help setup up down logs reset api test lint fmt check-env check-docker migrate seed db-shell db-revision
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
 
 check-env:
 	@test -f .env || (echo "Missing .env. Run: cp .env.example .env" && exit 1)
+	@$(MAKE) --no-print-directory check-docker
+
+check-docker:
 	@command -v docker >/dev/null || (echo "Docker not found. Install OrbStack (orbstack.dev) or Docker Desktop and open it." && exit 1)
 	@docker info >/dev/null 2>&1 || (echo "Docker is installed but not running. Open OrbStack or Docker Desktop and try again." && exit 1)
 
@@ -41,7 +44,7 @@ migrate: ## Create/refresh the app DB role and apply database migrations
 seed: ## Load the demo tenant (school, users, exam, rubric) for local development
 	uv run python data/seeds/seed_demo.py
 
-db-shell: ## Open psql on the local database as the owner
+db-shell: check-docker ## Open psql on the local database as the owner
 	docker compose exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 
 db-revision: ## Draft a new migration from model changes: make db-revision m="add x"

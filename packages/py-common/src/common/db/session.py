@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.pool import NullPool
 
 from common.settings import get_settings
 
@@ -25,7 +26,18 @@ from common.settings import get_settings
 @lru_cache
 def get_engine() -> AsyncEngine:
     """Async engine for the app role, created once per process."""
-    return create_async_engine(get_settings().database_url, pool_pre_ping=True)
+    settings = get_settings()
+    if settings.app_env == "test":
+        # Tests run each case on a fresh event loop; pooled asyncpg connections
+        # cannot move between loops.
+        return create_async_engine(settings.database_url, poolclass=NullPool)
+    return create_async_engine(settings.database_url, pool_pre_ping=True)
+
+
+def reset_engine() -> None:
+    """Forget the cached engine (used by tests after changing settings)."""
+    get_engine.cache_clear()
+    _session_factory.cache_clear()
 
 
 @lru_cache
