@@ -8,14 +8,21 @@ help: ## Show available commands
 
 check-env:
 	@test -f .env || (echo "Missing .env. Run: cp .env.example .env" && exit 1)
+	@command -v docker >/dev/null || (echo "Docker not found. Install OrbStack (orbstack.dev) or Docker Desktop and open it." && exit 1)
+	@docker info >/dev/null 2>&1 || (echo "Docker is installed but not running. Open OrbStack or Docker Desktop and try again." && exit 1)
 
 setup: ## Install Python dependencies
+	@command -v uv >/dev/null || (echo "uv not found. Install it: curl -LsSf https://astral.sh/uv/install.sh | sh" && exit 1)
 	uv sync --all-packages
 
-up: check-env ## Start local infrastructure (Postgres, Redis, MinIO, Temporal)
-	docker compose up -d --wait postgres redis minio
-	docker compose up -d minio-init temporal temporal-ui
-	@echo "Infrastructure is up. Temporal UI: http://localhost:8080  MinIO: http://localhost:9001"
+up: check-env ## Start local infrastructure (Postgres, Redis, S3 storage, Temporal)
+	docker compose up -d --wait postgres redis
+	docker compose up -d rustfs temporal
+	docker compose run --rm s3-init
+	@echo ""
+	@echo "Infrastructure is up."
+	@echo "  Temporal UI:      http://localhost:8233"
+	@echo "  Storage console:  http://localhost:9001"
 
 down: ## Stop local infrastructure (keeps data)
 	docker compose down
@@ -27,7 +34,8 @@ reset: ## Stop infrastructure and DELETE local data
 	@read -p "This deletes your local database and files. Type 'yes' to continue: " ans; \
 	if [ "$$ans" = "yes" ]; then docker compose down -v; else echo "Cancelled."; fi
 
-api: check-env ## Run the API with auto-reload on http://localhost:8000
+api: ## Run the API with auto-reload on http://localhost:8000
+	@test -f .env || (echo "Missing .env. Run: cp .env.example .env" && exit 1)
 	uv run --package api uvicorn app.main:app --reload --app-dir apps/api --env-file .env
 
 test: ## Run all tests

@@ -26,8 +26,8 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
 
     s3_endpoint_url: str | None = "http://localhost:9000"
-    s3_access_key: str = "minio-local"
-    s3_secret_key: SecretStr = SecretStr("change-me-local-minio")
+    s3_access_key: str = "local-access-key"
+    s3_secret_key: SecretStr = SecretStr("change-me-local-storage")
     s3_bucket_scripts: str = "scripts"
 
     temporal_host: str = "localhost:7233"

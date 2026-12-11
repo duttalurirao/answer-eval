@@ -23,28 +23,45 @@ produces an improvement plan for students, teachers and leaders.
 
 ## Prerequisites (Mac)
 
-1. **Homebrew**: https://brew.sh
-2. **Docker**: [OrbStack](https://orbstack.dev) (lighter) or Docker Desktop
-3. **uv** (Python toolchain): `brew install uv`
-4. **Node 22 + pnpm** (needed from Step 5): `brew install node@22 pnpm`
-5. **Git + GitHub CLI**: `brew install git gh`, then `gh auth login`
+Install these once. Each check command should print a version.
+
+| Tool | Install | Check |
+|---|---|---|
+| **Docker** | [OrbStack](https://orbstack.dev) (recommended) or [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Apple Silicon build on M-series Macs). Open the app once after installing. | `docker info` |
+| **uv** (Python toolchain) | `curl -LsSf https://astral.sh/uv/install.sh \| sh` then open a new terminal | `uv --version` |
+| **Git** | Comes with the Xcode command line tools: `xcode-select --install` | `git --version` |
+| **Node 22 + pnpm** (from Step 5) | [nodejs.org](https://nodejs.org) installer, then `npm install -g pnpm` | `node --version` |
+
+Homebrew ([brew.sh](https://brew.sh)) is optional; with it you can `brew install uv node@22 pnpm`.
 
 ## First run
 
 ```bash
 cp .env.example .env        # then fill in any secrets you have
 make setup                  # installs Python dependencies with uv
-make up                     # starts Postgres, Redis, MinIO, Temporal in Docker
-make api                    # runs the API on http://localhost:8000
+make up                     # starts Postgres, Redis, S3 storage and Temporal in Docker
+make api                    # runs the API on http://localhost:8000 (keep this window open)
 ```
+
+The first `make up` downloads several Docker images and can take a few minutes.
 
 Check it works:
 
 - http://localhost:8000/health returns `{"status": "ok"}`
 - http://localhost:8000/ready also checks the database connection
 - http://localhost:8000/docs shows the interactive API docs
-- MinIO console: http://localhost:9001 (user and password from `.env`)
-- Temporal UI: http://localhost:8080
+- Storage console (RustFS): http://localhost:9001 (access key and secret from `.env`)
+- Temporal UI: http://localhost:8233
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `uv: No such file or directory` | Install uv (see Prerequisites), then open a new terminal |
+| `docker: command not found` or `Docker is installed but not running` | Install or open OrbStack / Docker Desktop |
+| `localhost refused to connect` on port 8000 | `make api` is not running; start it and keep the window open |
+| `/ready` shows `"database": false` | Run `make up`, then `docker compose ps` to check Postgres is healthy |
+| Port already in use (5432, 6379, 9000, 9001, 7233, 8233) | Another app uses it; stop that app or change the port in `.env` / `docker-compose.yml` |
 
 ## Everyday commands
 
