@@ -9,6 +9,7 @@ dependencies = [
     "uvicorn[standard]>=0.32",
     "sqlalchemy[asyncio]>=2.0.36",
     "asyncpg>=0.30",
+    "python-multipart>=0.0.17",
 ]
 
 [build-system]

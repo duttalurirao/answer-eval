@@ -55,6 +55,38 @@ Check it works:
 - Storage console (RustFS): http://localhost:9001 (access key and secret from `.env`)
 - Temporal UI: http://localhost:8233
 
+## Try the API
+
+With `make up`, `make migrate`, `make seed` and `make api` running, open
+http://localhost:8000/docs for interactive docs. Click **Try it out** on any endpoint.
+
+`make seed` prints the ids you need. Until real sign-in exists (ADR 0007), every
+request sends two headers: `X-Tenant-Id` (the school group) and `X-User-Id` (who you are).
+
+```bash
+T=<X-Tenant-Id from make seed>
+COORD=<exam_coordinator id>     SCAN=<scanning_operator id>     SCRIPT=<a script id>
+
+curl -s localhost:8000/me    -H "X-Tenant-Id: $T" -H "X-User-Id: $COORD"
+curl -s localhost:8000/exams -H "X-Tenant-Id: $T" -H "X-User-Id: $COORD"
+
+# Upload a scanned page (PNG or JPEG) to a student's script
+curl -s -X POST localhost:8000/scripts/$SCRIPT/pages \
+     -H "X-Tenant-Id: $T" -H "X-User-Id: $SCAN" -F "file=@page1.jpg"
+```
+
+The uploaded file appears in the storage console (http://localhost:9001, bucket `scripts`).
+
+| Endpoint | Who may call it |
+|---|---|
+| `GET /me` | Any signed-in user |
+| `POST /exams`, `GET /exams`, `GET /exams/{id}` | Create: exam coordinator. Read: staff |
+| `POST/GET /exams/{id}/questions` | Add: exam coordinator, rubric owner |
+| `POST/GET /questions/{id}/rubrics` | Create draft: rubric owner |
+| `POST /rubrics/{id}/approve` | Rubric owner, governance lead (items must add up to the question's marks) |
+| `POST/GET /exams/{id}/scripts`, `GET /scripts/{id}` | Create: exam coordinator, scanning operator |
+| `POST /scripts/{id}/pages` | Exam coordinator, scanning operator |
+
 ## Troubleshooting
 
 | Symptom | Fix |

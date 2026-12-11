@@ -251,23 +251,46 @@ def seed(conn: Connection) -> None:
     )
 
 
+def print_summary(conn: Connection, org_id: uuid.UUID) -> None:
+    """Print the ids needed to call the API in dev mode (X-Tenant-Id / X-User-Id)."""
+    conn.execute(text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(org_id)})
+    print(f"\nX-Tenant-Id: {org_id}\n")
+    print("X-User-Id by role:")
+    rows = conn.execute(
+        text(
+            "SELECT ra.role, u.id FROM role_assignments ra JOIN users u ON u.id = ra.user_id "
+            "WHERE ra.role <> 'parent' ORDER BY ra.role"
+        )
+    ).all()
+    for role, user_id in rows:
+        print(f"  {role:<18} {user_id}")
+    exam = conn.execute(text("SELECT id, name FROM exams ORDER BY created_at LIMIT 1")).one()
+    print(f"\nDemo exam: {exam.name}  {exam.id}")
+    for script_id, roll in conn.execute(
+        text(
+            "SELECT s.id, st.roll_number FROM scripts s JOIN students st ON st.id = s.student_id "
+            "ORDER BY st.roll_number"
+        )
+    ).all():
+        print(f"  script for {roll}: {script_id}")
+
+
 def main() -> None:
     engine = create_engine(get_settings().migration_database_url)
     with engine.begin() as conn:
-        exists = conn.execute(
-            text("SELECT id FROM organizations WHERE name = :n"), {"n": ORG_NAME}
-        ).scalar()
-        if exists:
-            print(f"Demo tenant already exists (id {exists}). Nothing to do.")
-            return
-        seed(conn)
         org_id = conn.execute(
             text("SELECT id FROM organizations WHERE name = :n"), {"n": ORG_NAME}
-        ).scalar_one()
+        ).scalar()
+        if org_id:
+            print(f"Demo tenant '{ORG_NAME}' already exists.")
+        else:
+            seed(conn)
+            org_id = conn.execute(
+                text("SELECT id FROM organizations WHERE name = :n"), {"n": ORG_NAME}
+            ).scalar_one()
+            print(f"Seeded '{ORG_NAME}'.")
+        print_summary(conn, org_id)
     engine.dispose()
-    print(f"Seeded '{ORG_NAME}' (tenant id {org_id}).")
-    print("Users: tenant.admin@, management@, governance.lead@, exam.coordinator@, rubric.owner@,")
-    print(f"       evaluator@, hitl.approver@, scanning.operator@, auditor@ {DOMAIN}")
 
 
 if __name__ == "__main__":

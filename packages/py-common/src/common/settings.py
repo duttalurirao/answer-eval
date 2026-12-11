@@ -12,7 +12,7 @@ Two database identities:
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -40,6 +40,18 @@ class Settings(BaseSettings):
 
     temporal_host: str = "localhost:7233"
     temporal_namespace: str = "default"
+
+    # "dev" trusts X-Tenant-Id / X-User-Id headers. Only for local and test;
+    # staging and production must use "oidc" (real sign-in, added later).
+    auth_mode: Literal["dev", "oidc"] = "dev"
+
+    max_upload_bytes: int = Field(default=15 * 1024 * 1024, gt=0)
+
+    @model_validator(mode="after")
+    def _dev_auth_only_locally(self) -> "Settings":
+        if self.auth_mode == "dev" and self.app_env in ("staging", "production"):
+            raise ValueError("AUTH_MODE=dev is not allowed in staging or production")
+        return self
 
     def _url(self, driver: str, user: str, password: SecretStr, db: str | None = None) -> str:
         return (

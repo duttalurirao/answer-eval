@@ -1,10 +1,11 @@
-"""Fixtures for database integration tests.
+"""Shared pytest fixtures for database integration tests (loaded via root conftest.py).
 
 A fresh database `answer_eval_test` is created and migrated once per test run,
 using the owner credentials from .env. If Postgres is not reachable, the
 database tests are skipped (unit tests still run).
 """
 
+import os
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -20,7 +21,7 @@ from sqlalchemy.exc import OperationalError
 from common.db.admin import ensure_app_role
 from common.settings import Settings
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 TEST_DB = "answer_eval_test"
 
 
@@ -40,6 +41,8 @@ def db_settings() -> Iterator[Settings]:
             conn.execute(text(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)"))
             conn.execute(text(f"CREATE DATABASE {TEST_DB}"))
     except OperationalError:
+        if os.environ.get("CI"):
+            raise  # in CI a missing database is a failure, never a silent skip
         pytest.skip("Postgres is not reachable; run `make up` to enable database tests")
     finally:
         admin.dispose()
@@ -93,9 +96,38 @@ class Tenant:
     institution: uuid.UUID
     teacher: uuid.UUID
     student: uuid.UUID
+    subject: uuid.UUID
     exam: uuid.UUID
     question: uuid.UUID
     script: uuid.UUID
+
+
+def grant(
+    conn: Connection,
+    t: Tenant,
+    role: str,
+    scope_type: str = "institution",
+    scope_id: uuid.UUID | None = None,
+) -> uuid.UUID:
+    """Create an active user holding `role` and return the user id."""
+    user = insert(
+        conn,
+        "users",
+        tenant_id=t.org,
+        email=f"{role}-{uuid.uuid4().hex[:8]}@example.org",
+        full_name=role.replace("_", " ").title(),
+        status="active",
+    )
+    insert(
+        conn,
+        "role_assignments",
+        tenant_id=t.org,
+        user_id=user,
+        role=role,
+        scope_type=scope_type,
+        scope_id=scope_id or (t.institution if scope_type == "institution" else t.org),
+    )
+    return user
 
 
 def make_tenant(conn: Connection, name: str) -> Tenant:
@@ -141,7 +173,7 @@ def make_tenant(conn: Connection, name: str) -> Tenant:
         difficulty_tier="easy",
     )
     script = insert(conn, "scripts", tenant_id=org, exam_id=exam, student_id=student)
-    return Tenant(org, inst, teacher, student, exam, question, script)
+    return Tenant(org, inst, teacher, student, subject, exam, question, script)
 
 
 @pytest.fixture

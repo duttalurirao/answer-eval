@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 
-from app.routers import health
+from app.routers import exams, health, me, rubrics, scripts
 from common.logging import configure_logging
 from common.settings import get_settings
 
@@ -17,6 +17,10 @@ def create_app() -> FastAPI:
         description="AI-assisted evaluation of handwritten answer sheets.",
     )
     app.include_router(health.router)
+    app.include_router(me.router)
+    app.include_router(exams.router)
+    app.include_router(rubrics.router)
+    app.include_router(scripts.router)
     return app
 
 
