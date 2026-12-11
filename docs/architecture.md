@@ -36,8 +36,8 @@ approver's sign-off.
 | Step | Status |
 |---|---|
 | 1. Repo foundation | Done |
-| 2. Data model and migrations | Next |
-| 3. Exam and upload API | Planned |
+| 2. Data model and migrations | Done (see `docs/data-model.md`) |
+| 3. Exam and upload API | Next |
 | 4. AI pipeline v0 | Planned |
 | 5. Basic web UI | Planned |
 | 6. Eval harness | Planned |

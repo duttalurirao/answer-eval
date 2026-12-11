@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help setup up down logs reset api test lint fmt check-env
+.PHONY: help setup up down logs reset api test lint fmt check-env migrate seed db-shell db-revision
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -33,6 +33,20 @@ logs: ## Follow infrastructure logs
 reset: ## Stop infrastructure and DELETE local data
 	@read -p "This deletes your local database and files. Type 'yes' to continue: " ans; \
 	if [ "$$ans" = "yes" ]; then docker compose down -v; else echo "Cancelled."; fi
+
+migrate: ## Create/refresh the app DB role and apply database migrations
+	uv run python -m common.db.admin ensure-app-role
+	uv run alembic upgrade head
+
+seed: ## Load the demo tenant (school, users, exam, rubric) for local development
+	uv run python data/seeds/seed_demo.py
+
+db-shell: ## Open psql on the local database as the owner
+	docker compose exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+
+db-revision: ## Draft a new migration from model changes: make db-revision m="add x"
+	@test -n "$(m)" || (echo 'Usage: make db-revision m="short description"' && exit 1)
+	uv run alembic revision --autogenerate -m "$(m)"
 
 api: ## Run the API with auto-reload on http://localhost:8000
 	@test -f .env || (echo "Missing .env. Run: cp .env.example .env" && exit 1)

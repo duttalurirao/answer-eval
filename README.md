@@ -16,7 +16,7 @@ produces an improvement plan for students, teachers and leaders.
 | `services/vision` | Image clean-up and layout service (later) |
 | `services/gateway` | LLM gateway config (LiteLLM) (Step 4) |
 | `packages/py-common` | Shared Python code: settings, logging |
-| `data/` | Database migrations, seed data, dbt analytics models |
+| `data/` | Database migrations, seed data, dbt analytics models (see `docs/data-model.md`) |
 | `evals/` | Golden-set evaluation of AI marking quality (Step 6) |
 | `infra/` | Terraform and Helm for cloud environments (later) |
 | `docs/` | Architecture, decision records (ADRs), runbooks |
@@ -40,6 +40,8 @@ Homebrew ([brew.sh](https://brew.sh)) is optional; with it you can `brew install
 cp .env.example .env        # then fill in any secrets you have
 make setup                  # installs Python dependencies with uv
 make up                     # starts Postgres, Redis, S3 storage and Temporal in Docker
+make migrate                # creates the app database role and the tables
+make seed                   # optional: loads a demo school, users and an exam
 make api                    # runs the API on http://localhost:8000 (keep this window open)
 ```
 
@@ -60,7 +62,7 @@ Check it works:
 | `uv: No such file or directory` | Install uv (see Prerequisites), then open a new terminal |
 | `docker: command not found` or `Docker is installed but not running` | Install or open OrbStack / Docker Desktop |
 | `localhost refused to connect` on port 8000 | `make api` is not running; start it and keep the window open |
-| `/ready` shows `"database": false` | Run `make up`, then `docker compose ps` to check Postgres is healthy |
+| `/ready` shows `"database": false` | Run `make up` and `make migrate` (the API connects as the app role that `make migrate` creates), then `docker compose ps` |
 | Port already in use (5432, 6379, 9000, 9001, 7233, 8233) | Another app uses it; stop that app or change the port in `.env` / `docker-compose.yml` |
 
 ## Everyday commands
@@ -68,6 +70,9 @@ Check it works:
 | Command | Does |
 |---|---|
 | `make up` / `make down` | Start or stop the local infrastructure |
+| `make migrate` | Apply database migrations (safe to run any time) |
+| `make seed` | Load the demo tenant |
+| `make db-shell` | Open psql on the local database |
 | `make api` | Run the API with auto-reload |
 | `make test` | Run all tests |
 | `make lint` | Lint and type-check |
