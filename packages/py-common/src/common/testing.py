@@ -52,6 +52,23 @@ def db_settings() -> Iterator[Settings]:
     yield settings
 
 
+@pytest.fixture
+def use_test_database(db_settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Point get_settings() and the async engine at the migrated test database."""
+    from common.db.session import reset_engine
+    from common.settings import get_settings
+
+    monkeypatch.setenv("POSTGRES_DB", TEST_DB)
+    monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setenv("AUTH_MODE", "dev")
+    monkeypatch.setenv("LLM_MODE", "fake")
+    get_settings.cache_clear()
+    reset_engine()
+    yield
+    get_settings.cache_clear()
+    reset_engine()
+
+
 @pytest.fixture(scope="session")
 def alembic_cfg(db_settings: Settings) -> Config:
     return _alembic_config(db_settings.migration_database_url)

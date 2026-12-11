@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help setup up down logs reset api test lint fmt check-env check-docker migrate seed db-shell db-revision
+.PHONY: help setup up down logs reset api test lint fmt check-env check-docker migrate seed db-shell db-revision worker evaluate report
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -50,6 +50,17 @@ db-shell: check-docker ## Open psql on the local database as the owner
 db-revision: ## Draft a new migration from model changes: make db-revision m="add x"
 	@test -n "$(m)" || (echo 'Usage: make db-revision m="short description"' && exit 1)
 	uv run alembic revision --autogenerate -m "$(m)"
+
+worker: ## Run the Temporal worker that evaluates scripts
+	uv run --package pipeline python -m pipeline.worker
+
+evaluate: ## Evaluate one script now, without the worker: make evaluate SCRIPT=<script id>
+	@test -n "$(SCRIPT)" || (echo 'Usage: make evaluate SCRIPT=<script id>' && exit 1)
+	uv run --package pipeline python -m pipeline.cli evaluate $(SCRIPT)
+
+report: ## Show marks, reviews and AI cost for a script: make report SCRIPT=<script id>
+	@test -n "$(SCRIPT)" || (echo 'Usage: make report SCRIPT=<script id>' && exit 1)
+	uv run --package pipeline python -m pipeline.cli report $(SCRIPT)
 
 api: ## Run the API with auto-reload on http://localhost:8000
 	@test -f .env || (echo "Missing .env. Run: cp .env.example .env" && exit 1)

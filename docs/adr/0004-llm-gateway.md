@@ -1,6 +1,6 @@
 # 0004. All model calls go through an LLM gateway
 
-- Status: accepted
+- Status: accepted; amended by ADR 0008 (gateway runs in-process for now)
 - Date: 2026-12-04
 
 ## Context

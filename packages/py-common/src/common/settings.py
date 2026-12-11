@@ -47,6 +47,13 @@ class Settings(BaseSettings):
 
     max_upload_bytes: int = Field(default=15 * 1024 * 1024, gt=0)
 
+    # LLM mode: "fake" = scripted responses, no cost (default);
+    # "dev" = cheapest real models for every role; "full" = routing by difficulty.
+    llm_mode: Literal["fake", "dev", "full"] = "fake"
+    anthropic_api_key: SecretStr | None = None
+    gemini_api_key: SecretStr | None = None
+    llm_timeout_seconds: float = Field(default=120.0, gt=0)
+
     @model_validator(mode="after")
     def _dev_auth_only_locally(self) -> "Settings":
         if self.auth_mode == "dev" and self.app_env in ("staging", "production"):

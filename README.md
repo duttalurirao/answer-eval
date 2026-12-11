@@ -12,9 +12,9 @@ produces an improvement plan for students, teachers and leaders.
 |---|---|
 | `apps/api` | FastAPI backend: REST API, auth, tenancy, role-based access |
 | `apps/web` | Next.js portal for all roles (Step 5) |
-| `services/pipeline` | Temporal workflows and AI agents (Step 4) |
+| `services/pipeline` | AI agents, routing, Temporal workflow (ADR 0008) |
 | `services/vision` | Image clean-up and layout service (later) |
-| `services/gateway` | LLM gateway config (LiteLLM) (Step 4) |
+| `services/gateway` | LLM gateway: the only code that calls model providers |
 | `packages/py-common` | Shared Python code: settings, logging |
 | `data/` | Database migrations, seed data, dbt analytics models (see `docs/data-model.md`) |
 | `evals/` | Golden-set evaluation of AI marking quality (Step 6) |
@@ -87,6 +87,41 @@ The uploaded file appears in the storage console (http://localhost:9001, bucket 
 | `POST/GET /exams/{id}/scripts`, `GET /scripts/{id}` | Create: exam coordinator, scanning operator |
 | `POST /scripts/{id}/pages` | Exam coordinator, scanning operator |
 
+## Run the AI pipeline
+
+The pipeline reads each page, has two independent AI graders mark every answer against its
+approved rubric, and either finalises the mark or sends it to a teacher (disagreement, unclear
+handwriting, diagrams, anything outside the rubric). See ADR 0008.
+
+`LLM_MODE` in `.env` decides which models run:
+
+| Mode | Models | Cost |
+|---|---|---|
+| `fake` (default) | Scripted answers: tests the whole flow | Free |
+| `dev` | Cheapest Claude and Gemini models for every role | About a cent per script |
+| `full` | Routing by difficulty; frontier models for hard questions | See the design doc |
+
+`dev` and `full` need `ANTHROPIC_API_KEY` and `GEMINI_API_KEY` in `.env`.
+
+```bash
+# 1. Upload a page for a demo script (ids come from `make seed`), e.g. a phone photo
+curl -s -X POST localhost:8000/scripts/$SCRIPT/pages \
+     -H "X-Tenant-Id: $T" -H "X-User-Id: $SCAN" -F "file=@page1.jpg"
+
+# 2a. Evaluate now, in this terminal (no worker needed)
+make evaluate SCRIPT=$SCRIPT
+
+# 2b. Or the production way: run a worker, then start through the API
+make worker      # in its own terminal window
+curl -s -X POST localhost:8000/scripts/$SCRIPT/evaluate \
+     -H "X-Tenant-Id: $T" -H "X-User-Id: $COORD"
+make report SCRIPT=$SCRIPT
+```
+
+Identity masking: before a page image is sent to any model, the top 15% of page 1 is blacked
+out (where the name and roll number box usually is). Check this matches your answer booklets
+(`services/pipeline/src/pipeline/policy.yaml`, `redact`).
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -105,6 +140,9 @@ The uploaded file appears in the storage console (http://localhost:9001, bucket 
 | `make migrate` | Apply database migrations (safe to run any time) |
 | `make seed` | Load the demo tenant |
 | `make db-shell` | Open psql on the local database |
+| `make evaluate SCRIPT=<id>` | Run AI evaluation for one script, in this terminal |
+| `make worker` | Run the Temporal worker (evaluations started from the API) |
+| `make report SCRIPT=<id>` | Marks, review reasons and AI cost for one script |
 | `make api` | Run the API with auto-reload |
 | `make test` | Run all tests |
 | `make lint` | Lint and type-check |

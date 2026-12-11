@@ -162,3 +162,8 @@ class ScriptOut(ORM):
     def _sort_pages(self) -> "ScriptOut":
         self.pages.sort(key=lambda p: (p.page_number, p.created_at))
         return self
+
+
+class EvaluationStarted(BaseModel):
+    script_id: uuid.UUID
+    workflow_id: str
