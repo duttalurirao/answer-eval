@@ -5,10 +5,12 @@ description = "Workspace root for the answer-eval Python packages"
 requires-python = ">=3.12"
 
 [tool.uv.workspace]
-members = ["apps/api", "packages/py-common"]
+members = ["apps/api", "packages/py-common", "services/gateway", "services/pipeline"]
 
 [tool.uv.sources]
 common = { workspace = true }
+gateway = { workspace = true }
+pipeline = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -18,10 +20,11 @@ dev = [
     "ruff>=0.7",
     "mypy>=1.13",
     "boto3-stubs[s3]>=1.35",
+    "types-pyyaml>=6.0",
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["apps/api/tests", "packages/py-common/tests"]
+testpaths = ["apps/api/tests", "packages/py-common/tests", "services/gateway/tests", "services/pipeline/tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
@@ -34,7 +37,7 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "N", "SIM", "RUF"]
 ignore = []
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "common", "api_support"]
+known-first-party = ["app", "common", "gateway", "pipeline", "api_support", "pipeline_support"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101", "S105", "S106", "S608"]  # asserts, dummy passwords, test SQL
@@ -44,6 +47,6 @@ known-first-party = ["app", "common", "api_support"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-packages = ["app", "common"]
-mypy_path = ["apps/api", "packages/py-common/src"]
+packages = ["app", "common", "gateway", "pipeline"]
+mypy_path = ["apps/api", "packages/py-common/src", "services/gateway/src", "services/pipeline/src"]
 plugins = ["pydantic.mypy"]

@@ -8,7 +8,7 @@ boring and auditable over clever.
 - **Layers:** web → api → (database | pipeline). The web app never talks to the
   database or to model providers directly.
 - **All LLM calls go through the gateway** (`services/gateway`). Never import a
-  provider SDK in application code.
+  provider SDK or call a provider URL anywhere else.
 - **Every agent has a typed contract.** Inputs and outputs are Pydantic models in
   `services/pipeline/schemas`. No free-form text passes between agents.
 - **Every model call and every mark change is audit-logged** (model, version,

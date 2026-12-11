@@ -10,9 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import audit
 from app.auth import DB, Auth, AuthContext, require
-from app.roles import SCRIPT_INTAKE
+from app.evaluation import AlreadyRunningError, WorkflowStarter, get_workflow_starter
+from app.roles import EVALUATION_START, SCRIPT_INTAKE
 from app.routers.exams import load_exam, not_found, unprocessable
-from app.schemas import PageOut, ScriptCreate, ScriptOut
+from app.schemas import EvaluationStarted, PageOut, ScriptCreate, ScriptOut
 from common.db.models import Page, Script, Student
 from common.settings import get_settings
 from common.storage import ObjectStorage, get_scripts_storage
@@ -27,6 +28,8 @@ SIGNATURES = {
 }
 
 Storage = Annotated[ObjectStorage, Depends(get_scripts_storage)]
+Starter = Annotated[WorkflowStarter, Depends(get_workflow_starter)]
+STARTABLE_FOR_EVALUATION = ("uploaded", "integrity_failed")
 
 
 def detect_image(data: bytes) -> tuple[str, str]:
@@ -169,3 +172,32 @@ async def upload_page(
         {"script_id": str(script.id), "page_number": page_number, "bytes": len(data)},
     )
     return PageOut.model_validate(page)
+
+
+@router.post("/scripts/{script_id}/evaluate", status_code=status.HTTP_202_ACCEPTED)
+async def start_evaluation(
+    script_id: uuid.UUID, auth: Auth, db: DB, starter: Starter
+) -> EvaluationStarted:
+    """Queue AI evaluation of one script. Returns at once; marking runs in the background."""
+    script = await load_script(db, auth, script_id)
+    exam = await load_exam(db, auth, script.exam_id)
+    require(auth, EVALUATION_START, exam.institution_id)
+    if script.status not in STARTABLE_FOR_EVALUATION:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"Script is '{script.status}' and cannot be evaluated now"
+        )
+    has_pages = await db.scalar(
+        select(func.count()).where(Page.script_id == script.id, Page.status != "replaced")
+    )
+    if not has_pages:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Upload the script's pages first")
+    try:
+        workflow_id = await starter.start(str(auth.tenant_id), str(script.id))
+    except AlreadyRunningError:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "An evaluation of this script is already running"
+        ) from None
+    await audit.record(
+        db, auth, "evaluation.requested", "script", script.id, {"workflow_id": workflow_id}
+    )
+    return EvaluationStarted(script_id=script.id, workflow_id=workflow_id)

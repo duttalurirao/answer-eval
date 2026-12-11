@@ -6,7 +6,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import Engine, text
 
-from api_support import School
+from api_support import RecordingStarter, School
 from common.settings import get_settings
 from common.storage import InMemoryStorage
 
@@ -111,3 +111,26 @@ async def test_cannot_upload_to_another_tenants_script(client: AsyncClient, scho
         f"/scripts/{school.other.script}/pages", files=page(PNG), headers=school.as_(school.scanner)
     )
     assert response.status_code == 404
+
+
+# --- Starting evaluation ---------------------------------------------------------
+
+
+async def test_start_evaluation(
+    client: AsyncClient, school: School, starter: RecordingStarter
+) -> None:
+    url = f"/scripts/{school.t.script}/evaluate"
+
+    no_pages = await client.post(url, headers=school.as_(school.coordinator))
+    assert no_pages.status_code == 409 and "pages" in no_pages.json()["detail"]
+
+    await client.post(
+        f"/scripts/{school.t.script}/pages", files=page(PNG), headers=school.as_(school.scanner)
+    )
+    scanner = await client.post(url, headers=school.as_(school.scanner))
+    assert scanner.status_code == 403
+
+    started = await client.post(url, headers=school.as_(school.coordinator))
+    assert started.status_code == 202, started.text
+    assert started.json()["workflow_id"] == f"evaluate-script-{school.t.script}"
+    assert starter.started == [(str(school.t.org), str(school.t.script))]

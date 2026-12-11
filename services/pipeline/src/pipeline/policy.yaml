@@ -1,0 +1,28 @@
+# Pipeline marking policy defaults. An exam's approved marking policy (marking_policies.profile)
+# overrides the keys it defines. Change these only with an eval run (`make eval`) and a PR.
+
+# Graders agree if their totals differ by at most this many marks.
+agreement_tolerance:
+  up_to_5_marks: 0.5
+  above_5_marks: 1.0
+
+# When graders agree: "lower" (conservative) or "mean".
+agreed_mark: lower
+
+# Below these, a human decides.
+min_grader_confidence: 0.75
+min_transcription_confidence: 0.85
+min_adjudicator_confidence: 0.80
+
+# Question types that always go to a human in phase 1.
+always_review_types: [diagram]
+
+# Identity masking before any image leaves our systems: bands of the page to black out,
+# as fractions of page height from the top. Page 1 carries the name/roll number box on
+# standard booklets. Replace with a layout model once one is trained (see ADR 0008).
+redact:
+  first_page_top_band: 0.15
+  other_pages_top_band: 0.0
+
+# Images are resized so the long side is at most this many pixels before sending.
+max_image_side_px: 2000
